@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Image Enhancement Tool</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f0f0f0;
+        }
+        .container {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .image-container {
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+        .image-panel {
+            flex: 1;
+            min-width: 300px;
+            text-align: center;
+        }
+        canvas {
+            border: 2px solid #ddd;
+            border-radius: 5px;
+            max-width: 100%;
+            background: #f9f9f9;
+        }
+        .controls {
+            margin: 20px 0;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+        }
+        .control-group {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 8px;
+            border: 1px solid #e9ecef;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+            color: #333;
+        }
+        input[type="range"] {
+            width: 100%;
+            margin: 5px 0;
+        }
+        input[type="file"] {
+            width: 100%;
+            padding: 10px;
+            border: 2px dashed #ccc;
+            border-radius: 5px;
+            background: white;
+        }
+        button {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 5px;
+        }
+        button:hover {
+            background: #0056b3;
+        }
+        .preset-buttons {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin: 20px 0;
+        }
+        .preset-btn {
+            background: #28a745;
+            padding: 8px 16px;
+            font-size: 14px;
+        }
+        .preset-btn:hover {
+            background: #1e7e34;
+        }
+        h1 {
+            color: #333;
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        h3 {
+            color: #555;
+            margin-bottom: 10px;
+        }
+        .status {
+            text-align: center;
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 5px;
+            background: #d1ecf1;
+            border: 1px solid #bee5eb;
+            color: #0c5460;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔍 Image Enhancement Tool</h1>
+        <div class="status" id="status">Upload an image to start analyzing</div>
+
+        <input type="file" id="fileInput" accept="image/*">
+
+        <div class="preset-buttons">
+            <button class="preset-btn" onclick="applyPreset('brighten')">🔆 Brighten Dark Images</button>
+            <button class="preset-btn" onclick="applyPreset('contrast')">⚡ High Contrast</button>
+            <button class="preset-btn" onclick="applyPreset('invert')">🔄 Invert Colors</button>
+            <button class="preset-btn" onclick="applyPreset('edges')">📐 Edge Detection</button>
+            <button class="preset-btn" onclick="applyPreset('thermal')">🌡️ Thermal Vision</button>
+            <button class="preset-btn" onclick="applyPreset('reset')">↺ Reset</button>
+        </div>
+
+        <div class="controls">
+            <div class="control-group">
+                <h3>🎨 Color Adjustments</h3>
+                <label>Brightness: <span id="brightnessValue">0</span></label>
+                <input type="range" id="brightness" min="-100" max="200" value="0" step="1">
+
+                <label>Contrast: <span id="contrastValue">100</span>%</label>
+                <input type="range" id="contrast" min="0" max="300" value="100" step="1">
+
+                <label>Gamma: <span id="gammaValue">1.0</span></label>
+                <input type="range" id="gamma" min="0.1" max="3.0" value="1.0" step="0.1">
+            </div>
+
+            <div class="control-group">
+                <h3>🌈 RGB Channels</h3>
+                <label>Red: <span id="redValue">1.0</span></label>
+                <input type="range" id="red" min="0" max="3" value="1" step="0.1">
+
+                <label>Green: <span id="greenValue">1.0</span></label>
+                <input type="range" id="green" min="0" max="3" value="1" step="0.1">
+
+                <label>Blue: <span id="blueValue">1.0</span></label>
+                <input type="range" id="blue" min="0" max="3" value="1" step="0.1">
+            </div>
+
+            <div class="control-group">
+                <h3>🎭 Special Effects</h3>
+                <label>
+                    <input type="checkbox" id="invert"> Invert Colors
+                </label>
+                <label>
+                    <input type="checkbox" id="grayscale"> Grayscale
+                </label>
+                <label>
+                    <input type="checkbox" id="edgeDetection"> Edge Detection
+                </label>
+            </div>
+        </div>
+
+        <div class="image-container">
+            <div class="image-panel">
+                <h3>Original Image</h3>
+                <canvas id="originalCanvas" width="400" height="300"></canvas>
+            </div>
+            <div class="image-panel">
+                <h3>Enhanced Image</h3>
+                <canvas id="enhancedCanvas" width="400" height="300"></canvas>
+                <button onclick="downloadImage()">💾 Download Enhanced Image</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let originalImageData = null;
+        let originalCanvas = document.getElementById('originalCanvas');
+        let enhancedCanvas = document.getElementById('enhancedCanvas');
+        let originalCtx = originalCanvas.getContext('2d');
+        let enhancedCtx = enhancedCanvas.getContext('2d');
+
+        // File input handler
+        document.getElementById('fileInput').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(event) {
+                    const img = new Image();
+                    img.onload = function() {
+                        // Resize canvas to fit image
+                        originalCanvas.width = Math.min(img.width, 600);
+                        originalCanvas.height = Math.min(img.height, 450);
+                        enhancedCanvas.width = originalCanvas.width;
+                        enhancedCanvas.height = originalCanvas.height;
+
+                        // Draw original image
+                        originalCtx.drawImage(img, 0, 0, originalCanvas.width, originalCanvas.height);
+                        originalImageData = originalCtx.getImageData(0, 0, originalCanvas.width, originalCanvas.height);
+
+                        // Apply initial enhancement
+                        applyEnhancements();
+
+                        document.getElementById('status').textContent = 'Image loaded! Adjust controls to reveal hidden content.';
+                    };
+                    img.src = event.target.result;
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+
+        // Control event listeners
+        document.querySelectorAll('input[type="range"], input[type="checkbox"]').forEach(input => {
+            input.addEventListener('input', applyEnhancements);
+        });
+
+        function updateSliderValues() {
+            document.getElementById('brightnessValue').textContent = document.getElementById('brightness').value;
+            document.getElementById('contrastValue').textContent = document.getElementById('contrast').value;
+            document.getElementById('gammaValue').textContent = document.getElementById('gamma').value;
+            document.getElementById('redValue').textContent = document.getElementById('red').value;
+            document.getElementById('greenValue').textContent = document.getElementById('green').value;
+            document.getElementById('blueValue').textContent = document.getElementById('blue').value;
+        }
+
+        function applyEnhancements() {
+            if (!originalImageData) return;
+
+            updateSliderValues();
+
+            const brightness = parseInt(document.getElementById('brightness').value);
+            const contrast = parseFloat(document.getElementById('contrast').value) / 100;
+            const gamma = parseFloat(document.getElementById('gamma').value);
+            const redMultiplier = parseFloat(document.getElementById('red').value);
+            const greenMultiplier = parseFloat(document.getElementById('green').value);
+            const blueMultiplier = parseFloat(document.getElementById('blue').value);
+            const invert = document.getElementById('invert').checked;
+            const grayscale = document.getElementById('grayscale').checked;
+            const edgeDetection = document.getElementById('edgeDetection').checked;
+
+            const imageData = enhancedCtx.createImageData(originalImageData.width, originalImageData.height);
+            const data = imageData.data;
+            const originalData = originalImageData.data;
+
+            for (let i = 0; i < data.length; i += 4) {
+                let r = originalData[i];
+                let g = originalData[i + 1];
+                let b = originalData[i + 2];
+                let a = originalData[i + 3];
+
+                // Apply brightness
+                r += brightness;
+                g += brightness;
+                b += brightness;
+
+                // Apply contrast
+                r = ((r - 128) * contrast) + 128;
+                g = ((g - 128) * contrast) + 128;
+                b = ((b - 128) * contrast) + 128;
+
+                // Apply gamma correction
+                r = 255 * Math.pow(r / 255, 1 / gamma);
+                g = 255 * Math.pow(g / 255, 1 / gamma);
+                b = 255 * Math.pow(b / 255, 1 / gamma);
+
+                // Apply color channel multipliers
+                r *= redMultiplier;
+                g *= greenMultiplier;
+                b *= blueMultiplier;
+
+                // Apply grayscale
+                if (grayscale) {
+                    const gray = 0.299 * r + 0.587 * g + 0.114 * b;
+                    r = g = b = gray;
+                }
+
+                // Apply invert
+                if (invert) {
+                    r = 255 - r;
+                    g = 255 - g;
+                    b = 255 - b;
+                }
+
+                // Clamp values
+                r = Math.max(0, Math.min(255, r));
+                g = Math.max(0, Math.min(255, g));
+                b = Math.max(0, Math.min(255, b));
+
+                data[i] = r;
+                data[i + 1] = g;
+                data[i + 2] = b;
+                data[i + 3] = a;
+            }
+
+            if (edgeDetection) {
+                applyEdgeDetection(imageData);
+            }
+
+            enhancedCtx.putImageData(imageData, 0, 0);
+        }
+
+        function applyEdgeDetection(imageData) {
+            const data = imageData.data;
+            const width = imageData.width;
+            const height = imageData.height;
+            const newData = new Uint8ClampedArray(data.length);
+
+            const sobelX = [[-1, 0, 1], [-2, 0, 2], [-1, 0, 1]];
+            const sobelY = [[-1, -2, -1], [0, 0, 0], [1, 2, 1]];
+
+            for (let y = 1; y < height - 1; y++) {
+                for (let x = 1; x < width - 1; x++) {
+                    let pixelX = 0, pixelY = 0;
+
+                    for (let i = -1; i <= 1; i++) {
+                        for (let j = -1; j <= 1; j++) {
+                            const idx = ((y + i) * width + (x + j)) * 4;
+                            const gray = 0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2];
+                            pixelX += gray * sobelX[i + 1][j + 1];
+                            pixelY += gray * sobelY[i + 1][j + 1];
+                        }
+                    }
+
+                    const magnitude = Math.sqrt(pixelX * pixelX + pixelY * pixelY);
+                    const idx = (y * width + x) * 4;
+                    newData[idx] = newData[idx + 1] = newData[idx + 2] = Math.min(255, magnitude);
+                    newData[idx + 3] = 255;
+                }
+            }
+
+            for (let i = 0; i < data.length; i++) {
+                data[i] = newData[i];
+            }
+        }
+
+        function applyPreset(preset) {
+            switch(preset) {
+                case 'brighten':
+                    document.getElementById('brightness').value = 100;
+                    document.getElementById('contrast').value = 150;
+                    document.getElementById('gamma').value = 0.5;
+                    break;
+                case 'contrast':
+                    document.getElementById('brightness').value = 50;
+                    document.getElementById('contrast').value = 200;
+                    break;
+                case 'invert':
+                    document.getElementById('invert').checked = true;
+                    break;
+                case 'edges':
+                    document.getElementById('edgeDetection').checked = true;
+                    document.getElementById('contrast').value = 150;
+                    break;
+                case 'thermal':
+                    document.getElementById('red').value = 2;
+                    document.getElementById('green').value = 0.5;
+                    document.getElementById('blue').value = 0.2;
+                    document.getElementById('contrast').value = 150;
+                    break;
+                case 'reset':
+                    document.getElementById('brightness').value = 0;
+                    document.getElementById('contrast').value = 100;
+                    document.getElementById('gamma').value = 1.0;
+                    document.getElementById('red').value = 1;
+                    document.getElementById('green').value = 1;
+                    document.getElementById('blue').value = 1;
+                    document.getElementById('invert').checked = false;
+                    document.getElementById('grayscale').checked = false;
+                    document.getElementById('edgeDetection').checked = false;
+                    break;
+            }
+            applyEnhancements();
+        }
+
+        function downloadImage() {
+            const link = document.createElement('a');
+            link.download = 'enhanced_image.png';
+            link.href = enhancedCanvas.toDataURL();
+            link.click();
+        }
+    </script>
+</body>
+</html>
